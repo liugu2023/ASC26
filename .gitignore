@@ -1,0 +1,32 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Compilation artifacts and Executables
+AMSS_NCKU_source/ABE
+AMSS_NCKU_source/ABEGPU
+AMSS_NCKU_source/TwoPunctureABE
+ABE
+ABEGPU
+TwoPunctureABE
+*.o
+*.mod
+
+# Generated Run/Output Directories
+# Default output directory defined in AMSS_NCKU_Input.py
+GW150914/
+
+# Temporary build directory created by AMSS_NCKU_Program.py
+AMSS_NCKU_source_copy/
+
+# Generated Configuration/Input Files
+# (These seem to be generated inside the output directory, but adding here just in case)
+macrodef.h
+macrodef.fh
+AMSS-NCKU.input
+AMSS-NCKU-TwoPuncture.input
+*.par
+
+# Logs and Data
+*.log
+*.dat
