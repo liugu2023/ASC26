@@ -7,7 +7,7 @@
 ##
 #################################################
 
-import numpy    
+import numpy
 
 #################################################
 
@@ -16,7 +16,7 @@ import numpy
 File_directory   = "GW150914"                    ## output file directory
 Output_directory = "binary_output"               ## binary data file directory
                                                  ## The file directory name should not be too long
-MPI_processes    = 64                             ## number of mpi processes used in the simulation
+MPI_processes    = 50                             ## number of mpi processes used in the simulation
 
 GPU_Calculation  = "no"                          ## Use GPU or not 
                                                  ## (prefer "no" in the current version, because the GPU part may have bugs when integrated in this Python interface)
@@ -45,12 +45,12 @@ Finite_Diffenence_Method = "4th-order"             ## finite-difference method: 
 ## Setting the time evolutionary information
 
 Start_Evolution_Time     = 0.0                    ## start evolution time t0
-Final_Evolution_Time     = 1000.0                 ## final evolution time t1
-Check_Time               = 100.0
-Dump_Time                = 100.0                  ## time inteval dT for dumping binary data
-D2_Dump_Time             = 100.0                  ## dump the ascii data for 2d surface after dT'
-Analysis_Time            = 0.1                    ## dump the puncture position and GW psi4 after dT"
-Evolution_Step_Number    = 10000000               ## stop the calculation after the maximal step number
+Final_Evolution_Time     = 20.0                   ## final evolution time t1(1000.0)
+Check_Time               = 5.0                    ## 100.0
+Dump_Time                = 10.0                   ## time inteval dT for dumping binary data(100.0)
+D2_Dump_Time             = 10.0                   ## dump the ascii data for 2d surface after dT'(100.0)
+Analysis_Time            = 1.0                    ## dump the puncture position and GW psi4 after dT"(0.1)
+Evolution_Step_Number    = 100                    ## stop the calculation after the maximal step number(1000000)
 Courant_Factor           = 0.5                    ## Courant Factor
 Dissipation              = 0.15                   ## Kreiss-Oliger Dissipation Strength
 

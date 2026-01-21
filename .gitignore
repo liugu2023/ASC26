@@ -28,5 +28,6 @@ AMSS-NCKU-TwoPuncture.input
 *.par
 
 # Logs and Data
-*.log
 *.dat
+performance_logs/
+logs/

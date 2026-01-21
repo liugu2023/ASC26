@@ -14,6 +14,10 @@
 ## Print program introduction
 
 import print_information
+import performance_analyzer
+
+## Start Performance Monitoring
+perf_analyzer = performance_analyzer.perf_analyzer
 
 print_information.print_program_introduction()
 
@@ -26,9 +30,9 @@ print_information.print_program_introduction()
 #print( " If parameters have been set correctly, press Enter to continue !!!  "                               )
 #print( " If you have not set parameters, press Ctrl+C to abort the simulation and adjust the parameters "    )
 #print( " in script file AMSS_NCKU_Input.py !!! "                                                             )
-#     
+#
 ### Wait for user input (press Enter) to proceed
-#inputvalue = input()           
+#inputvalue = input()
 #print()
 
 
@@ -284,6 +288,8 @@ if (input_data.Initial_Data_Method == "Ansorg-TwoPuncture" ):
 
 ##################################################################
 
+perf_analyzer.start_stage("Initial Data Generation")
+
 ## If the initial-data method is TwoPuncture, generate the TwoPuncture input files
 
 if (input_data.Initial_Data_Method == "Ansorg-TwoPuncture" ):
@@ -358,6 +364,9 @@ print(                                                                         )
 
 ##################################################################
 
+perf_analyzer.end_stage("Initial Data Generation")
+perf_analyzer.start_stage("Main Simulation")
+
 ## Launch the AMSS-NCKU program
 
 print()
@@ -379,6 +388,8 @@ end_time = time.time()
 elapsed_time = end_time - start_time  
 
 ##################################################################
+
+perf_analyzer.end_stage("Main Simulation")
 
 ## Copy some basic input and log files out to facilitate debugging
 
@@ -454,6 +465,9 @@ print(                                                 )
 
 
 ##################################################################
+
+perf_analyzer.print_report()
+perf_analyzer.save_report("logs")
 
 print(                                                                                    )
 print( " The AMSS-NCKU-Python simulation is successfully finished, thanks for using !!! " )
