@@ -31,3 +31,4 @@ AMSS-NCKU-TwoPuncture.input
 *.dat
 performance_logs/
 logs/
+.claude/

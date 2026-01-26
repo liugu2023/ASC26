@@ -42,6 +42,9 @@ private:
 
        int ntotal;
 
+       double *Thomas_l, *Thomas_u, *Thomas_d, *Thomas_y;
+       double *Line_f, *Line_diag, *Line_e, *Line_b, *Line_x;
+
        struct parameters
        {
               int nvar, n1, n2, n3;
@@ -133,7 +136,7 @@ public:
                          int const n1, int const n2, int const n3,
                          double const *rhs, int const *ncols,
                          int **cols, double **JFD);
-       void ThomasAlgorithm(int N, double *b, double *a, double *c, double *x, double *q);
+       void ThomasAlgorithm(int N, double * __restrict__ b, double * __restrict__ a, double * __restrict__ c, double * __restrict__ x, double * __restrict__ q);
        void Save(char *fname);
        // provided by Vasileios Paschalidis (vpaschal@illinois.edu)
        double Spec_IntPolABphiFast(parameters par, double *v, int ivar, double A, double B, double phi);

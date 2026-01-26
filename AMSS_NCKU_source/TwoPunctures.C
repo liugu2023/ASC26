@@ -59,6 +59,18 @@ TwoPunctures::TwoPunctures(double mp, double mm, double b,
   F = dvector(0, ntotal - 1);
   allocate_derivs(&u, ntotal);
   allocate_derivs(&v, ntotal);
+
+  int max_N = (n1 > n2) ? n1 : n2;
+  Thomas_l = new double[max_N];
+  Thomas_u = new double[max_N];
+  Thomas_d = new double[max_N];
+  Thomas_y = new double[max_N];
+
+  Line_f = new double[max_N];
+  Line_diag = new double[max_N];
+  Line_e = new double[max_N];
+  Line_b = new double[max_N];
+  Line_x = new double[max_N];
 }
 
 TwoPunctures::~TwoPunctures()
@@ -66,6 +78,17 @@ TwoPunctures::~TwoPunctures()
   free_dvector(F, 0, ntotal - 1);
   free_derivs(&u, ntotal);
   free_derivs(&v, ntotal);
+
+  delete[] Thomas_l;
+  delete[] Thomas_u;
+  delete[] Thomas_d;
+  delete[] Thomas_y;
+
+  delete[] Line_f;
+  delete[] Line_diag;
+  delete[] Line_e;
+  delete[] Line_b;
+  delete[] Line_x;
 }
 
 void TwoPunctures::Solve()
@@ -1930,12 +1953,16 @@ void TwoPunctures::relax(double *dv, int const nvar, int const n1, int const n2,
   {
     for (n = 0; n < N_PlaneRelax; n++)
     {
+#pragma omp parallel for schedule(static)
       for (i = 2; i < n1; i = i + 2)
         LineRelax_be(dv, i, k, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
+#pragma omp parallel for schedule(static)
       for (i = 1; i < n1; i = i + 2)
         LineRelax_be(dv, i, k, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
+#pragma omp parallel for schedule(static)
       for (j = 1; j < n2; j = j + 2)
         LineRelax_al(dv, j, k, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
+#pragma omp parallel for schedule(static)
       for (j = 0; j < n2; j = j + 2)
         LineRelax_al(dv, j, k, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
     }
@@ -1944,12 +1971,16 @@ void TwoPunctures::relax(double *dv, int const nvar, int const n1, int const n2,
   {
     for (n = 0; n < N_PlaneRelax; n++)
     {
+#pragma omp parallel for schedule(static)
       for (i = 0; i < n1; i = i + 2)
         LineRelax_be(dv, i, k, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
+#pragma omp parallel for schedule(static)
       for (i = 1; i < n1; i = i + 2)
         LineRelax_be(dv, i, k, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
+#pragma omp parallel for schedule(static)
       for (j = 1; j < n2; j = j + 2)
         LineRelax_al(dv, j, k, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
+#pragma omp parallel for schedule(static)
       for (j = 0; j < n2; j = j + 2)
         LineRelax_al(dv, j, k, nvar, n1, n2, n3, rhs, ncols, cols, JFD);
     }
@@ -1964,17 +1995,7 @@ void TwoPunctures::LineRelax_be(double *dv,
 {
   int j, m, Ic, Ip, Im, col, ivar;
 
-  double *diag = new double[n2];
-  double *e = new double[n2 - 1]; /* above diagonal */
-  double *f = new double[n2 - 1]; /* below diagonal */
-  double *b = new double[n2];     /* rhs */
-  double *x = new double[n2];     /* solution vector */
-
-  //  gsl_vector *diag = gsl_vector_alloc(n2);
-  //  gsl_vector *e = gsl_vector_alloc(n2-1); /* above diagonal */
-  //  gsl_vector *f = gsl_vector_alloc(n2-1); /* below diagonal */
-  //  gsl_vector *b = gsl_vector_alloc(n2);   /* rhs */
-  //  gsl_vector *x = gsl_vector_alloc(n2);   /* solution vector */
+  double diag[n2], e[n2], f[n2], b[n2], x[n2];
 
   for (ivar = 0; ivar < nvar; ivar++)
   {
@@ -1984,62 +2005,35 @@ void TwoPunctures::LineRelax_be(double *dv,
     }
     diag[n2 - 1] = 0;
 
-    //    gsl_vector_set_zero(diag);
-    //    gsl_vector_set_zero(e);
-    //    gsl_vector_set_zero(f);
     for (j = 0; j < n2; j++)
     {
       Ip = Index(ivar, i, j + 1, k, nvar, n1, n2, n3);
       Ic = Index(ivar, i, j, k, nvar, n1, n2, n3);
       Im = Index(ivar, i, j - 1, k, nvar, n1, n2, n3);
       b[j] = rhs[Ic];
-      //      gsl_vector_set(b,j,rhs[Ic]);
       for (m = 0; m < ncols[Ic]; m++)
       {
         col = cols[Ic][m];
         if (col != Ip && col != Ic && col != Im)
           b[j] -= JFD[Ic][m] * dv[col];
-        //          *gsl_vector_ptr(b, j) -= JFD[Ic][m] * dv[col];
         else
         {
           if (col == Im && j > 0)
             f[j - 1] = JFD[Ic][m];
-          //            gsl_vector_set(f,j-1,JFD[Ic][m]);
           if (col == Ic)
             diag[j] = JFD[Ic][m];
-          //            gsl_vector_set(diag,j,JFD[Ic][m]);
           if (col == Ip && j < n2 - 1)
             e[j] = JFD[Ic][m];
-          //            gsl_vector_set(e,j,JFD[Ic][m]);
         }
       }
     }
-    //          A x = b
-    //          A = ( d_0 e_0  0   0  )
-    //              ( f_0 d_1 e_1  0  )
-    //              (  0  f_1 d_2 e_2 )
-    //              (  0   0  f_2 d_3 )
-    //
     ThomasAlgorithm(n2, f, diag, e, x, b);
-    //    gsl_linalg_solve_tridiag(diag, e, f, b, x);
     for (j = 0; j < n2; j++)
     {
       Ic = Index(ivar, i, j, k, nvar, n1, n2, n3);
       dv[Ic] = x[j];
-      //      dv[Ic] = gsl_vector_get(x, j);
     }
   }
-
-  delete[] diag;
-  delete[] e;
-  delete[] f;
-  delete[] b;
-  delete[] x;
-  //  gsl_vector_free(diag);
-  //  gsl_vector_free(e);
-  //  gsl_vector_free(f);
-  //  gsl_vector_free(b);
-  //  gsl_vector_free(x);
 }
 /* --------------------------------------------------------------------------*/
 void TwoPunctures::JFD_times_dv(int i, int j, int k, int nvar, int n1, int n2,
@@ -2209,17 +2203,7 @@ void TwoPunctures::LineRelax_al(double *dv,
 {
   int i, m, Ic, Ip, Im, col, ivar;
 
-  double *diag = new double[n1];
-  double *e = new double[n1 - 1]; /* above diagonal */
-  double *f = new double[n1 - 1]; /* below diagonal */
-  double *b = new double[n1];     /* rhs */
-  double *x = new double[n1];     /* solution vector */
-
-  //  gsl_vector *diag = gsl_vector_alloc(n1);
-  //  gsl_vector *e = gsl_vector_alloc(n1-1); /* above diagonal */
-  //  gsl_vector *f = gsl_vector_alloc(n1-1); /* below diagonal */
-  //  gsl_vector *b = gsl_vector_alloc(n1);   /* rhs */
-  //  gsl_vector *x = gsl_vector_alloc(n1);   /* solution vector */
+  double diag[n1], e[n1], f[n1], b[n1], x[n1];
 
   for (ivar = 0; ivar < nvar; ivar++)
   {
@@ -2229,57 +2213,35 @@ void TwoPunctures::LineRelax_al(double *dv,
     }
     diag[n1 - 1] = 0;
 
-    //    gsl_vector_set_zero(diag);
-    //    gsl_vector_set_zero(e);
-    //    gsl_vector_set_zero(f);
     for (i = 0; i < n1; i++)
     {
       Ip = Index(ivar, i + 1, j, k, nvar, n1, n2, n3);
       Ic = Index(ivar, i, j, k, nvar, n1, n2, n3);
       Im = Index(ivar, i - 1, j, k, nvar, n1, n2, n3);
       b[i] = rhs[Ic];
-      //      gsl_vector_set(b,i,rhs[Ic]);
       for (m = 0; m < ncols[Ic]; m++)
       {
         col = cols[Ic][m];
         if (col != Ip && col != Ic && col != Im)
           b[i] -= JFD[Ic][m] * dv[col];
-        //          *gsl_vector_ptr(b, i) -= JFD[Ic][m] * dv[col];
         else
         {
           if (col == Im && i > 0)
             f[i - 1] = JFD[Ic][m];
-          //            gsl_vector_set(f,i-1,JFD[Ic][m]);
           if (col == Ic)
             diag[i] = JFD[Ic][m];
-          //            gsl_vector_set(diag,i,JFD[Ic][m]);
           if (col == Ip && i < n1 - 1)
             e[i] = JFD[Ic][m];
-          //            gsl_vector_set(e,i,JFD[Ic][m]);
         }
       }
     }
     ThomasAlgorithm(n1, f, diag, e, x, b);
-    //    gsl_linalg_solve_tridiag(diag, e, f, b, x);
     for (i = 0; i < n1; i++)
     {
       Ic = Index(ivar, i, j, k, nvar, n1, n2, n3);
       dv[Ic] = x[i];
-      //      dv[Ic] = gsl_vector_get(x, i);
     }
   }
-
-  delete[] diag;
-  delete[] e;
-  delete[] f;
-  delete[] b;
-  delete[] x;
-
-  //  gsl_vector_free(diag);
-  //  gsl_vector_free(e);
-  //  gsl_vector_free(f);
-  //  gsl_vector_free(b);
-  //  gsl_vector_free(x);
 }
 /* -------------------------------------------------------------------------*/
 // a[N], b[N-1], c[N-1], x[N], q[N]
@@ -2289,14 +2251,11 @@ void TwoPunctures::LineRelax_al(double *dv,
 //              (  0  b_1 a_2 c_2 )
 //              (  0   0  b_2 a_3 )
 //"Parallel Scientific Computing in C++ and MPI" P361
-void TwoPunctures::ThomasAlgorithm(int N, double *b, double *a, double *c, double *x, double *q)
+void TwoPunctures::ThomasAlgorithm(int N, double * __restrict__ b, double * __restrict__ a, double * __restrict__ c, double * __restrict__ x, double * __restrict__ q)
 {
   int i;
-  double *l, *u, *d, *y;
-  l = new double[N - 1];
-  u = new double[N - 1];
-  d = new double[N];
-  y = new double[N];
+  double l[N], u[N], d[N], y[N];
+  double inv_d;
 
   /* LU Decomposition */
   d[0] = a[0];
@@ -2304,12 +2263,14 @@ void TwoPunctures::ThomasAlgorithm(int N, double *b, double *a, double *c, doubl
 
   for (i = 0; i < N - 2; i++)
   {
-    l[i] = b[i] / d[i];
+    inv_d = 1.0 / d[i];
+    l[i] = b[i] * inv_d;
     d[i + 1] = a[i + 1] - l[i] * u[i];
     u[i + 1] = c[i + 1];
   }
 
-  l[N - 2] = b[N - 2] / d[N - 2];
+  inv_d = 1.0 / d[N - 2];
+  l[N - 2] = b[N - 2] * inv_d;
   d[N - 1] = a[N - 1] - l[N - 2] * u[N - 2];
 
   /* Forward Substitution [L][y] = [q] */
@@ -2318,15 +2279,14 @@ void TwoPunctures::ThomasAlgorithm(int N, double *b, double *a, double *c, doubl
     y[i] = q[i] - l[i - 1] * y[i - 1];
 
   /* Backward Substitution [U][x] = [y] */
-  x[N - 1] = y[N - 1] / d[N - 1];
+  inv_d = 1.0 / d[N - 1];
+  x[N - 1] = y[N - 1] * inv_d;
 
   for (i = N - 2; i >= 0; i--)
-    x[i] = (y[i] - u[i] * x[i + 1]) / d[i];
-
-  delete[] l;
-  delete[] u;
-  delete[] d;
-  delete[] y;
+  {
+    inv_d = 1.0 / d[i];
+    x[i] = (y[i] - u[i] * x[i + 1]) * inv_d;
+  }
 
   return;
 }
