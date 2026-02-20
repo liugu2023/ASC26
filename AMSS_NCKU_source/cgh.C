@@ -529,6 +529,7 @@ void cgh::Regrid(int Symmetry, int BH_num, double **Porgbr, double **Porg0,
                  MyList<var> *FutureList, MyList<var> *tmList, bool BB,
                  monitor *ErrorMonitor)
 {
+  Parallel::InvalidateSyncCache();
   // for moving part
   if (movls < levels)
   {
@@ -1306,6 +1307,7 @@ void cgh::Regrid_Onelevel(int lev, int Symmetry, int BH_num, double **Porgbr, do
                           MyList<var> *FutureList, MyList<var> *tmList, bool BB,
                           monitor *ErrorMonitor)
 {
+  Parallel::InvalidateSyncCache();
   if (lev < movls)
     return;
 

@@ -5,6 +5,35 @@
 #include "misc.h"
 #include "parameters.h"
 
+// Sync communication graph cache
+std::map<void*, Parallel::SyncCacheEntry> Parallel::sync_cache;
+
+void Parallel::InvalidateSyncCache()
+{
+  for (auto &kv : sync_cache)
+  {
+    SyncCacheEntry &entry = kv.second;
+    if (entry.valid)
+    {
+      if (entry.dst)
+        entry.dst->destroyList();
+      for (int node = 0; node < entry.cpusize; node++)
+      {
+        if (entry.src[node])
+          entry.src[node]->destroyList();
+        if (entry.transfer_src[node])
+          entry.transfer_src[node]->destroyList();
+        if (entry.transfer_dst[node])
+          entry.transfer_dst[node]->destroyList();
+      }
+      delete[] entry.src;
+      delete[] entry.transfer_src;
+      delete[] entry.transfer_dst;
+    }
+  }
+  sync_cache.clear();
+}
+
 int Parallel::partition1(int &nx, int split_size, int min_width, int cpusize, int shape) // special for 1 diemnsion
 {
   nx = Mymax(1, shape / min_width);
@@ -3676,6 +3705,17 @@ void Parallel::transfermix(MyList<Parallel::gridseg> **src, MyList<Parallel::gri
 }
 void Parallel::Sync(Patch *Pat, MyList<var> *VarList, int Symmetry)
 {
+  void *cache_key = (void *)Pat;
+  auto it = sync_cache.find(cache_key);
+  if (it != sync_cache.end() && it->second.valid)
+  {
+    // Cache hit: reuse communication graph
+    SyncCacheEntry &entry = it->second;
+    transfer(entry.transfer_src, entry.transfer_dst, VarList, VarList, Symmetry);
+    return;
+  }
+
+  // Cache miss: build communication graph and store
   int cpusize;
   MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
 
@@ -3695,21 +3735,15 @@ void Parallel::Sync(Patch *Pat, MyList<var> *VarList, int Symmetry)
 
   transfer(transfer_src, transfer_dst, VarList, VarList, Symmetry);
 
-  if (dst)
-    dst->destroyList();
-  for (int node = 0; node < cpusize; node++)
-  {
-    if (src[node])
-      src[node]->destroyList();
-    if (transfer_src[node])
-      transfer_src[node]->destroyList();
-    if (transfer_dst[node])
-      transfer_dst[node]->destroyList();
-  }
-
-  delete[] src;
-  delete[] transfer_src;
-  delete[] transfer_dst;
+  // Store in cache (do not destroy)
+  SyncCacheEntry entry;
+  entry.dst = dst;
+  entry.src = src;
+  entry.transfer_src = transfer_src;
+  entry.transfer_dst = transfer_dst;
+  entry.cpusize = cpusize;
+  entry.valid = true;
+  sync_cache[cache_key] = entry;
 }
 void Parallel::Sync(MyList<Patch> *PatL, MyList<var> *VarList, int Symmetry)
 {
@@ -3721,7 +3755,19 @@ void Parallel::Sync(MyList<Patch> *PatL, MyList<var> *VarList, int Symmetry)
     Pp = Pp->next;
   }
 
-  // Patch inter Synch
+  // Patch inter Synch - with caching
+  // Use PatL pointer shifted by 1 as cache key to distinguish from single-Patch cache
+  void *cache_key = (void *)((char *)PatL + 1);
+  auto it = sync_cache.find(cache_key);
+  if (it != sync_cache.end() && it->second.valid)
+  {
+    // Cache hit: reuse communication graph
+    SyncCacheEntry &entry = it->second;
+    transfer(entry.transfer_src, entry.transfer_dst, VarList, VarList, Symmetry);
+    return;
+  }
+
+  // Cache miss: build and store
   int cpusize;
   MPI_Comm_size(MPI_COMM_WORLD, &cpusize);
 
@@ -3740,21 +3786,15 @@ void Parallel::Sync(MyList<Patch> *PatL, MyList<var> *VarList, int Symmetry)
 
   transfer(transfer_src, transfer_dst, VarList, VarList, Symmetry);
 
-  if (dst)
-    dst->destroyList();
-  for (int node = 0; node < cpusize; node++)
-  {
-    if (src[node])
-      src[node]->destroyList();
-    if (transfer_src[node])
-      transfer_src[node]->destroyList();
-    if (transfer_dst[node])
-      transfer_dst[node]->destroyList();
-  }
-
-  delete[] src;
-  delete[] transfer_src;
-  delete[] transfer_dst;
+  // Store in cache (do not destroy)
+  SyncCacheEntry entry;
+  entry.dst = dst;
+  entry.src = src;
+  entry.transfer_src = transfer_src;
+  entry.transfer_dst = transfer_dst;
+  entry.cpusize = cpusize;
+  entry.valid = true;
+  sync_cache[cache_key] = entry;
 }
 // collect buffer grid segments or blocks for the periodic boundary condition of given patch
 // ---------------------------------------------------

@@ -134,17 +134,19 @@ real*8,intent(in) :: eps
 real*8,dimension(-2:ex(1),-2:ex(2),-2:ex(3))   :: fh
 integer :: imin,jmin,kmin,imax,jmax,kmax
 integer :: i,j,k
+integer :: iilo,iihi,jjlo,jjhi,kklo,kkhi
 real*8  :: dX,dY,dZ
 real*8, parameter :: ONE=1.d0,SIX=6.d0,FIT=1.5d1,TWT=2.d1
 real*8,parameter::cof=6.4d1   ! 2^6
 integer, parameter :: NO_SYMM=0, OCTANT=2
+real*8 :: eps_dx, eps_dy, eps_dz
 
 !rhs_i = rhs_i + eps/dx/cof*(f_i-3 - 6*f_i-2 + 15*f_i-1 - 20*f_i + 15*f_i+1 - 6*f_i+2 + f_i+3)
 
   dX = X(2)-X(1)
   dY = Y(2)-Y(1)
   dZ = Z(2)-Z(1)
-  
+
   imax = ex(1)
   jmax = ex(2)
   kmax = ex(3)
@@ -159,52 +161,68 @@ integer, parameter :: NO_SYMM=0, OCTANT=2
 
   call symmetry_bd(3,ex,f,fh,SoA)
 
+! Precompute coefficients
+  eps_dx = eps/cof/dX
+  eps_dy = eps/cof/dY
+  eps_dz = eps/cof/dZ
+
+! Interior loop bounds: stencil needs +-3, so safe range is [imin+3..imax-3] etc.
+  iilo = max(1,imin+3)
+  iihi = imax-3
+  jjlo = max(1,jmin+3)
+  jjhi = jmax-3
+  kklo = max(1,kmin+3)
+  kkhi = kmax-3
+
+! Interior loop: no boundary checks needed
+  do k=kklo,kkhi
+  do j=jjlo,jjhi
+  do i=iilo,iihi
+   f_rhs(i,j,k)       = f_rhs(i,j,k) + ( (     &
+                              (fh(i-3,j,k)+fh(i+3,j,k)) - &
+                          SIX*(fh(i-2,j,k)+fh(i+2,j,k)) + &
+                          FIT*(fh(i-1,j,k)+fh(i+1,j,k)) - &
+                          TWT* fh(i,j,k)            )*eps_dx + &
+                                                  (     &
+                              (fh(i,j-3,k)+fh(i,j+3,k)) - &
+                          SIX*(fh(i,j-2,k)+fh(i,j+2,k)) + &
+                          FIT*(fh(i,j-1,k)+fh(i,j+1,k)) - &
+                          TWT* fh(i,j,k)            )*eps_dy + &
+                                                  (     &
+                              (fh(i,j,k-3)+fh(i,j,k+3)) - &
+                          SIX*(fh(i,j,k-2)+fh(i,j,k+2)) + &
+                          FIT*(fh(i,j,k-1)+fh(i,j,k+1)) - &
+                          TWT* fh(i,j,k)            )*eps_dz )
+  enddo
+  enddo
+  enddo
+
+! Boundary loop: only points NOT in interior range
   do k=1,ex(3)
   do j=1,ex(2)
   do i=1,ex(1)
+  if(i>=iilo .and. i<=iihi .and. &
+     j>=jjlo .and. j<=jjhi .and. &
+     k>=kklo .and. k<=kkhi) cycle
 
   if(i-3 >= imin .and. i+3 <= imax .and. &
      j-3 >= jmin .and. j+3 <= jmax .and. &
      k-3 >= kmin .and. k+3 <= kmax) then
-#if 0     
-! x direction
-   f_rhs(i,j,k)       = f_rhs(i,j,k) + eps/dX/cof * (     &
+   f_rhs(i,j,k)       = f_rhs(i,j,k) + ( (     &
                               (fh(i-3,j,k)+fh(i+3,j,k)) - &
                           SIX*(fh(i-2,j,k)+fh(i+2,j,k)) + &
                           FIT*(fh(i-1,j,k)+fh(i+1,j,k)) - &
-                          TWT* fh(i,j,k)            )
-! y direction
-
-   f_rhs(i,j,k)       = f_rhs(i,j,k) + eps/dY/cof * (     &
-                              (fh(i,j-3,k)+fh(i,j+3,k)) - &
-                          SIX*(fh(i,j-2,k)+fh(i,j+2,k)) + &
-                          FIT*(fh(i,j-1,k)+fh(i,j+1,k)) - &
-                          TWT* fh(i,j,k)            )
-! z direction
-
-   f_rhs(i,j,k)       = f_rhs(i,j,k) + eps/dZ/cof * (     &
-                              (fh(i,j,k-3)+fh(i,j,k+3)) - &
-                          SIX*(fh(i,j,k-2)+fh(i,j,k+2)) + &
-                          FIT*(fh(i,j,k-1)+fh(i,j,k+1)) - &
-                          TWT* fh(i,j,k)            )
-#else
-! calculation order if important ?
-   f_rhs(i,j,k)       = f_rhs(i,j,k) + eps/cof *( (     &
-                              (fh(i-3,j,k)+fh(i+3,j,k)) - &
-                          SIX*(fh(i-2,j,k)+fh(i+2,j,k)) + &
-                          FIT*(fh(i-1,j,k)+fh(i+1,j,k)) - &
-                          TWT* fh(i,j,k)            )/dX + &
+                          TWT* fh(i,j,k)            )*eps_dx + &
                                                   (     &
                               (fh(i,j-3,k)+fh(i,j+3,k)) - &
                           SIX*(fh(i,j-2,k)+fh(i,j+2,k)) + &
                           FIT*(fh(i,j-1,k)+fh(i,j+1,k)) - &
-                          TWT* fh(i,j,k)            )/dY + &
+                          TWT* fh(i,j,k)            )*eps_dy + &
                                                   (     &
                               (fh(i,j,k-3)+fh(i,j,k+3)) - &
                           SIX*(fh(i,j,k-2)+fh(i,j,k+2)) + &
                           FIT*(fh(i,j,k-1)+fh(i,j,k+1)) - &
-                          TWT* fh(i,j,k)            )/dZ )
-#endif
+                          TWT* fh(i,j,k)            )*eps_dz )
   endif
 
   enddo

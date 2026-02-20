@@ -319,166 +319,142 @@ subroutine lopsided(ex,X,Y,Z,f,f_rhs,Sfx,Sfy,Sfz,Symmetry,SoA)
 ! set kmin and kmax 0
      endif
 #else
-!! new code, 2012dec27, based on bam
-! x direction   
+!! new code, 2012dec27, based on bam - optimized with loop splitting
+   continue
+#endif
+  enddo
+  enddo
+  enddo
+
+! Interior loop: stencil +-3 safe, no boundary checks needed
+  do k=max(1,kmin+3),kmax-3
+  do j=max(1,jmin+3),jmax-3
+  do i=max(1,imin+3),imax-3
+! x direction
+    if(Sfx(i,j,k) > ZEO)then
+     f_rhs(i,j,k)=f_rhs(i,j,k)+                                                   &
+                  Sfx(i,j,k)*d12dx*(-F3*fh(i-1,j,k)-F10*fh(i,j,k)+F18*fh(i+1,j,k) &
+                                    -F6*fh(i+2,j,k)+    fh(i+3,j,k))
+   elseif(Sfx(i,j,k) < ZEO)then
+     f_rhs(i,j,k)=f_rhs(i,j,k)-                                                   &
+                  Sfx(i,j,k)*d12dx*(-F3*fh(i+1,j,k)-F10*fh(i,j,k)+F18*fh(i-1,j,k) &
+                                    -F6*fh(i-2,j,k)+    fh(i-3,j,k))
+   endif
+! y direction
+    if(Sfy(i,j,k) > ZEO)then
+     f_rhs(i,j,k)=f_rhs(i,j,k)+                                                   &
+                  Sfy(i,j,k)*d12dy*(-F3*fh(i,j-1,k)-F10*fh(i,j,k)+F18*fh(i,j+1,k) &
+                                    -F6*fh(i,j+2,k)+    fh(i,j+3,k))
+   elseif(Sfy(i,j,k) < ZEO)then
+     f_rhs(i,j,k)=f_rhs(i,j,k)-                                                   &
+                  Sfy(i,j,k)*d12dy*(-F3*fh(i,j+1,k)-F10*fh(i,j,k)+F18*fh(i,j-1,k) &
+                                    -F6*fh(i,j-2,k)+    fh(i,j-3,k))
+   endif
+! z direction
+    if(Sfz(i,j,k) > ZEO)then
+     f_rhs(i,j,k)=f_rhs(i,j,k)+                                                   &
+                  Sfz(i,j,k)*d12dz*(-F3*fh(i,j,k-1)-F10*fh(i,j,k)+F18*fh(i,j,k+1) &
+                                    -F6*fh(i,j,k+2)+    fh(i,j,k+3))
+   elseif(Sfz(i,j,k) < ZEO)then
+     f_rhs(i,j,k)=f_rhs(i,j,k)-                                                   &
+                  Sfz(i,j,k)*d12dz*(-F3*fh(i,j,k+1)-F10*fh(i,j,k)+F18*fh(i,j,k-1) &
+                                    -F6*fh(i,j,k-2)+    fh(i,j,k-3))
+   endif
+  enddo
+  enddo
+  enddo
+
+! Boundary loop: only points NOT in interior range, keep full original logic
+  do k=1,ex(3)-1
+  do j=1,ex(2)-1
+  do i=1,ex(1)-1
+  if(i>=max(1,imin+3) .and. i<=imax-3 .and. &
+     j>=max(1,jmin+3) .and. j<=jmax-3 .and. &
+     k>=max(1,kmin+3) .and. k<=kmax-3) cycle
+! x direction
     if(Sfx(i,j,k) > ZEO)then
       if(i+3 <= imax)then
-!         v
-! D f = ------[ - 3f    - 10f  + 18f    - 6f     + f     ]
-!  i     12dx       i-v      i      i+v     i+2v    i+3v
      f_rhs(i,j,k)=f_rhs(i,j,k)+                                                   &
                   Sfx(i,j,k)*d12dx*(-F3*fh(i-1,j,k)-F10*fh(i,j,k)+F18*fh(i+1,j,k) &
                                     -F6*fh(i+2,j,k)+    fh(i+3,j,k))
      elseif(i+2 <= imax)then
-!
-!              f(i-2) - 8 f(i-1) + 8 f(i+1) - f(i+2)
-!  fx(i) = ---------------------------------------------
-!                             12 dx
      f_rhs(i,j,k)=f_rhs(i,j,k)+                                                           &
                   Sfx(i,j,k)*d12dx*(fh(i-2,j,k)-EIT*fh(i-1,j,k)+EIT*fh(i+1,j,k)-fh(i+2,j,k))
-
      elseif(i+1 <= imax)then
-!         v
-! D f = ------[   3f    + 10f  - 18f    + 6f     - f     ]
-!  i     12dx       i+v      i      i-v     i-2v    i-3v
      f_rhs(i,j,k)=f_rhs(i,j,k)-                                                   &
                   Sfx(i,j,k)*d12dx*(-F3*fh(i+1,j,k)-F10*fh(i,j,k)+F18*fh(i-1,j,k) &
                                     -F6*fh(i-2,j,k)+    fh(i-3,j,k))
-! set imax and imin 0
      endif
    elseif(Sfx(i,j,k) < ZEO)then
       if(i-3 >= imin)then
-!         v
-! D f = ------[ - 3f    - 10f  + 18f    - 6f     + f     ]
-!  i     12dx       i-v      i      i+v     i+2v    i+3v
      f_rhs(i,j,k)=f_rhs(i,j,k)-                                                   &
                   Sfx(i,j,k)*d12dx*(-F3*fh(i+1,j,k)-F10*fh(i,j,k)+F18*fh(i-1,j,k) &
                                     -F6*fh(i-2,j,k)+    fh(i-3,j,k))
      elseif(i-2 >= imin)then
-!
-!              f(i-2) - 8 f(i-1) + 8 f(i+1) - f(i+2)
-!  fx(i) = ---------------------------------------------
-!                             12 dx
      f_rhs(i,j,k)=f_rhs(i,j,k)+                                                           &
                   Sfx(i,j,k)*d12dx*(fh(i-2,j,k)-EIT*fh(i-1,j,k)+EIT*fh(i+1,j,k)-fh(i+2,j,k))
-
      elseif(i-1 >= imin)then
-!         v
-! D f = ------[   3f    + 10f  - 18f    + 6f     - f     ]
-!  i     12dx       i+v      i      i-v     i-2v    i-3v
      f_rhs(i,j,k)=f_rhs(i,j,k)+                                                   &
                   Sfx(i,j,k)*d12dx*(-F3*fh(i-1,j,k)-F10*fh(i,j,k)+F18*fh(i+1,j,k) &
                                     -F6*fh(i+2,j,k)+    fh(i+3,j,k))
-! set imax and imin 0
      endif
    endif
-
-! y direction   
+! y direction
     if(Sfy(i,j,k) > ZEO)then
       if(j+3 <= jmax)then
-!         v
-! D f = ------[ - 3f    - 10f  + 18f    - 6f     + f     ]
-!  i     12dx       i-v      i      i+v     i+2v    i+3v
      f_rhs(i,j,k)=f_rhs(i,j,k)+                                                   &
                   Sfy(i,j,k)*d12dy*(-F3*fh(i,j-1,k)-F10*fh(i,j,k)+F18*fh(i,j+1,k) &
                                     -F6*fh(i,j+2,k)+    fh(i,j+3,k))
      elseif(j+2 <= jmax)then
-!
-!              f(i-2) - 8 f(i-1) + 8 f(i+1) - f(i+2)
-!  fx(i) = ---------------------------------------------
-!                             12 dx
      f_rhs(i,j,k)=f_rhs(i,j,k)+                                                           &
                   Sfy(i,j,k)*d12dy*(fh(i,j-2,k)-EIT*fh(i,j-1,k)+EIT*fh(i,j+1,k)-fh(i,j+2,k))
-
      elseif(j+1 <= jmax)then
-!         v
-! D f = ------[   3f    + 10f  - 18f    + 6f     - f     ]
-!  i     12dx       i+v      i      i-v     i-2v    i-3v
      f_rhs(i,j,k)=f_rhs(i,j,k)-                                                   &
                   Sfy(i,j,k)*d12dy*(-F3*fh(i,j+1,k)-F10*fh(i,j,k)+F18*fh(i,j-1,k) &
                                     -F6*fh(i,j-2,k)+    fh(i,j-3,k))
-! set imax and imin 0
      endif
    elseif(Sfy(i,j,k) < ZEO)then
       if(j-3 >= jmin)then
-!         v
-! D f = ------[ - 3f    - 10f  + 18f    - 6f     + f     ]
-!  i     12dx       i-v      i      i+v     i+2v    i+3v
      f_rhs(i,j,k)=f_rhs(i,j,k)-                                                   &
                   Sfy(i,j,k)*d12dy*(-F3*fh(i,j+1,k)-F10*fh(i,j,k)+F18*fh(i,j-1,k) &
                                     -F6*fh(i,j-2,k)+    fh(i,j-3,k))
      elseif(j-2 >= jmin)then
-!
-!              f(i-2) - 8 f(i-1) + 8 f(i+1) - f(i+2)
-!  fx(i) = ---------------------------------------------
-!                             12 dx
      f_rhs(i,j,k)=f_rhs(i,j,k)+                                                           &
                   Sfy(i,j,k)*d12dy*(fh(i,j-2,k)-EIT*fh(i,j-1,k)+EIT*fh(i,j+1,k)-fh(i,j+2,k))
-
      elseif(j-1 >= jmin)then
-!         v
-! D f = ------[   3f    + 10f  - 18f    + 6f     - f     ]
-!  i     12dx       i+v      i      i-v     i-2v    i-3v
      f_rhs(i,j,k)=f_rhs(i,j,k)+                                                   &
                   Sfy(i,j,k)*d12dy*(-F3*fh(i,j-1,k)-F10*fh(i,j,k)+F18*fh(i,j+1,k) &
                                     -F6*fh(i,j+2,k)+    fh(i,j+3,k))
-! set jmax and jmin 0
      endif
    endif
-
-! z direction   
+! z direction
     if(Sfz(i,j,k) > ZEO)then
       if(k+3 <= kmax)then
-!         v
-! D f = ------[ - 3f    - 10f  + 18f    - 6f     + f     ]
-!  i     12dx       i-v      i      i+v     i+2v    i+3v
      f_rhs(i,j,k)=f_rhs(i,j,k)+                                                   &
                   Sfz(i,j,k)*d12dz*(-F3*fh(i,j,k-1)-F10*fh(i,j,k)+F18*fh(i,j,k+1) &
                                     -F6*fh(i,j,k+2)+    fh(i,j,k+3))
      elseif(k+2 <= kmax)then
-!
-!              f(i-2) - 8 f(i-1) + 8 f(i+1) - f(i+2)
-!  fx(i) = ---------------------------------------------
-!                             12 dx
      f_rhs(i,j,k)=f_rhs(i,j,k)+                                                           &
                   Sfz(i,j,k)*d12dz*(fh(i,j,k-2)-EIT*fh(i,j,k-1)+EIT*fh(i,j,k+1)-fh(i,j,k+2))
-
      elseif(k+1 <= kmax)then
-!         v
-! D f = ------[   3f    + 10f  - 18f    + 6f     - f     ]
-!  i     12dx       i+v      i      i-v     i-2v    i-3v
      f_rhs(i,j,k)=f_rhs(i,j,k)-                                                   &
                   Sfz(i,j,k)*d12dz*(-F3*fh(i,j,k+1)-F10*fh(i,j,k)+F18*fh(i,j,k-1) &
                                     -F6*fh(i,j,k-2)+    fh(i,j,k-3))
-! set imax and imin 0
      endif
    elseif(Sfz(i,j,k) < ZEO)then
       if(k-3 >= kmin)then
-!         v
-! D f = ------[ - 3f    - 10f  + 18f    - 6f     + f     ]
-!  i     12dx       i-v      i      i+v     i+2v    i+3v
      f_rhs(i,j,k)=f_rhs(i,j,k)-                                                   &
                   Sfz(i,j,k)*d12dz*(-F3*fh(i,j,k+1)-F10*fh(i,j,k)+F18*fh(i,j,k-1) &
                                     -F6*fh(i,j,k-2)+    fh(i,j,k-3))
      elseif(k-2 >= kmin)then
-!
-!              f(i-2) - 8 f(i-1) + 8 f(i+1) - f(i+2)
-!  fx(i) = ---------------------------------------------
-!                             12 dx
      f_rhs(i,j,k)=f_rhs(i,j,k)+                                                           &
                   Sfz(i,j,k)*d12dz*(fh(i,j,k-2)-EIT*fh(i,j,k-1)+EIT*fh(i,j,k+1)-fh(i,j,k+2))
-
      elseif(k-1 >= kmin)then
-!         v
-! D f = ------[   3f    + 10f  - 18f    + 6f     - f     ]
-!  i     12dx       i+v      i      i-v     i-2v    i-3v
      f_rhs(i,j,k)=f_rhs(i,j,k)+                                                   &
                   Sfz(i,j,k)*d12dz*(-F3*fh(i,j,k-1)-F10*fh(i,j,k)+F18*fh(i,j,k+1) &
                                     -F6*fh(i,j,k+2)+    fh(i,j,k+3))
-! set kmax and kmin 0
      endif
    endif
-#endif
   enddo
   enddo
   enddo

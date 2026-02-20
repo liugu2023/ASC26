@@ -10,6 +10,7 @@
 #include <string>
 #include <cmath>
 #include <new>
+#include <map>
 using namespace std;
 
 #include "Parallel_bam.h"
@@ -163,5 +164,16 @@ namespace Parallel
   MyList<Block> *distribute(MyList<Patch> *PatchLIST, int cpusize, int ingfsi, int fngfsi,
                             bool periodic, int start_rank, int end_rank, int nodes = 0);
 #endif
+  // Sync communication graph cache
+  struct SyncCacheEntry {
+    MyList<gridseg> *dst;
+    MyList<gridseg> **src;
+    MyList<gridseg> **transfer_src;
+    MyList<gridseg> **transfer_dst;
+    int cpusize;
+    bool valid;
+  };
+  extern std::map<void*, SyncCacheEntry> sync_cache;
+  void InvalidateSyncCache();
 }
 #endif /*PARALLEL_H */

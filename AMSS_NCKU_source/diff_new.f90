@@ -1080,7 +1080,31 @@
 ! set kmax and kmin 0
     endif
 #else
-! for bam comparison
+! for bam comparison - optimized with loop splitting
+   continue
+#endif
+  enddo
+  enddo
+  enddo
+
+! Interior loop: no boundary checks needed (i+-2, j+-2, k+-2 all valid)
+  do k=max(1,kmin+2),kmax-2
+  do j=max(1,jmin+2),jmax-2
+  do i=max(1,imin+2),imax-2
+      fx(i,j,k)=d12dx*(fh(i-2,j,k)-EIT*fh(i-1,j,k)+EIT*fh(i+1,j,k)-fh(i+2,j,k))
+      fy(i,j,k)=d12dy*(fh(i,j-2,k)-EIT*fh(i,j-1,k)+EIT*fh(i,j+1,k)-fh(i,j+2,k))
+      fz(i,j,k)=d12dz*(fh(i,j,k-2)-EIT*fh(i,j,k-1)+EIT*fh(i,j,k+1)-fh(i,j,k+2))
+  enddo
+  enddo
+  enddo
+
+! Boundary loop: only points NOT in interior range
+  do k=1,ex(3)-1
+  do j=1,ex(2)-1
+  do i=1,ex(1)-1
+  if(i>=max(1,imin+2) .and. i<=imax-2 .and. &
+     j>=max(1,jmin+2) .and. j<=jmax-2 .and. &
+     k>=max(1,kmin+2) .and. k<=kmax-2) cycle
    if(i+2 <= imax .and. i-2 >= imin .and. &
       j+2 <= jmax .and. j-2 >= jmin .and. &
       k+2 <= kmax .and. k-2 >= kmin) then
@@ -1094,7 +1118,6 @@
       fy(i,j,k)=d2dy*(-fh(i,j-1,k)+fh(i,j+1,k))
       fz(i,j,k)=d2dz*(-fh(i,j,k-1)+fh(i,j,k+1))
    endif
-#endif
   enddo
   enddo
   enddo
@@ -1151,25 +1174,25 @@
 
   fx = ZEO
 
+! Interior loop: no boundary checks needed for x direction
+  do k=1,ex(3)-1
+  do j=1,ex(2)-1
+  do i=max(1,imin+2),imax-2
+      fx(i,j,k)=d12dx*(fh(i-2,j,k)-EIT*fh(i-1,j,k)+EIT*fh(i+1,j,k)-fh(i+2,j,k))
+  enddo
+  enddo
+  enddo
+
+! Boundary loop for x direction
   do k=1,ex(3)-1
   do j=1,ex(2)-1
   do i=1,ex(1)-1
-! x direction   
+  if(i>=max(1,imin+2) .and. i<=imax-2) cycle
+! x direction
         if(i+2 <= imax .and. i-2 >= imin)then
-!
-!              f(i-2) - 8 f(i-1) + 8 f(i+1) - f(i+2)
-!  fx(i) = ---------------------------------------------
-!                             12 dx
       fx(i,j,k)=d12dx*(fh(i-2,j,k)-EIT*fh(i-1,j,k)+EIT*fh(i+1,j,k)-fh(i+2,j,k))
-
     elseif(i+1 <= imax .and. i-1 >= imin)then
-!
-!              - f(i-1) + f(i+1)
-!  fx(i) = --------------------------------
-!                     2 dx
       fx(i,j,k)=d2dx*(-fh(i-1,j,k)+fh(i+1,j,k))
-
-! set imax and imin 0
     endif
 
   enddo
@@ -1227,19 +1250,25 @@
 
   fy = ZEO
 
+! Interior loop: no boundary checks needed for y direction
+  do k=1,ex(3)-1
+  do j=max(1,jmin+2),jmax-2
+  do i=1,ex(1)-1
+      fy(i,j,k)=d12dy*(fh(i,j-2,k)-EIT*fh(i,j-1,k)+EIT*fh(i,j+1,k)-fh(i,j+2,k))
+  enddo
+  enddo
+  enddo
+
+! Boundary loop for y direction
   do k=1,ex(3)-1
   do j=1,ex(2)-1
   do i=1,ex(1)-1
-! y direction   
+  if(j>=max(1,jmin+2) .and. j<=jmax-2) cycle
+! y direction
         if(j+2 <= jmax .and. j-2 >= jmin)then
-
       fy(i,j,k)=d12dy*(fh(i,j-2,k)-EIT*fh(i,j-1,k)+EIT*fh(i,j+1,k)-fh(i,j+2,k))
-
     elseif(j+1 <= jmax .and. j-1 >= jmin)then
-
      fy(i,j,k)=d2dy*(-fh(i,j-1,k)+fh(i,j+1,k))
-
-! set jmax and jmin 0
     endif
 
   enddo
@@ -1297,19 +1326,25 @@
 
   fz = ZEO
 
+! Interior loop: no boundary checks needed for z direction
+  do k=max(1,kmin+2),kmax-2
+  do j=1,ex(2)-1
+  do i=1,ex(1)-1
+      fz(i,j,k)=d12dz*(fh(i,j,k-2)-EIT*fh(i,j,k-1)+EIT*fh(i,j,k+1)-fh(i,j,k+2))
+  enddo
+  enddo
+  enddo
+
+! Boundary loop for z direction
   do k=1,ex(3)-1
   do j=1,ex(2)-1
   do i=1,ex(1)-1
-! z direction   
+  if(k>=max(1,kmin+2) .and. k<=kmax-2) cycle
+! z direction
         if(k+2 <= kmax .and. k-2 >= kmin)then
-
       fz(i,j,k)=d12dz*(fh(i,j,k-2)-EIT*fh(i,j,k-1)+EIT*fh(i,j,k+1)-fh(i,j,k+2))
-
     elseif(k+1 <= kmax .and. k-1 >= kmin)then
-
       fz(i,j,k)=d2dz*(-fh(i,j,k-1)+fh(i,j,k+1))
-
-! set kmax and kmin 0
     endif
 
   enddo
@@ -1483,7 +1518,46 @@
    fyz(i,j,k) = Sdydz*(fh(i,j-1,k-1)-fh(i,j+1,k-1)-fh(i,j-1,k+1)+fh(i,j+1,k+1))
    endif 
 #else
-! for bam comparison
+! for bam comparison - optimized with loop splitting
+   continue
+#endif
+   enddo
+   enddo
+   enddo
+
+! Interior loop: no boundary checks needed (i+-2, j+-2, k+-2 all valid)
+   do k=max(1,kmin+2),kmax-2
+   do j=max(1,jmin+2),jmax-2
+   do i=max(1,imin+2),imax-2
+   fxx(i,j,k) = Fdxdx*(-fh(i-2,j,k)+F16*fh(i-1,j,k)-F30*fh(i,j,k) &
+                       -fh(i+2,j,k)+F16*fh(i+1,j,k)              )
+   fyy(i,j,k) = Fdydy*(-fh(i,j-2,k)+F16*fh(i,j-1,k)-F30*fh(i,j,k) &
+                       -fh(i,j+2,k)+F16*fh(i,j+1,k)              )
+   fzz(i,j,k) = Fdzdz*(-fh(i,j,k-2)+F16*fh(i,j,k-1)-F30*fh(i,j,k) &
+                       -fh(i,j,k+2)+F16*fh(i,j,k+1)              )
+   fxy(i,j,k) = Fdxdy*(     (fh(i-2,j-2,k)-F8*fh(i-1,j-2,k)+F8*fh(i+1,j-2,k)-fh(i+2,j-2,k))  &
+                       -F8 *(fh(i-2,j-1,k)-F8*fh(i-1,j-1,k)+F8*fh(i+1,j-1,k)-fh(i+2,j-1,k))  &
+                       +F8 *(fh(i-2,j+1,k)-F8*fh(i-1,j+1,k)+F8*fh(i+1,j+1,k)-fh(i+2,j+1,k))  &
+                       -    (fh(i-2,j+2,k)-F8*fh(i-1,j+2,k)+F8*fh(i+1,j+2,k)-fh(i+2,j+2,k)))
+   fxz(i,j,k) = Fdxdz*(     (fh(i-2,j,k-2)-F8*fh(i-1,j,k-2)+F8*fh(i+1,j,k-2)-fh(i+2,j,k-2))  &
+                       -F8 *(fh(i-2,j,k-1)-F8*fh(i-1,j,k-1)+F8*fh(i+1,j,k-1)-fh(i+2,j,k-1))  &
+                       +F8 *(fh(i-2,j,k+1)-F8*fh(i-1,j,k+1)+F8*fh(i+1,j,k+1)-fh(i+2,j,k+1))  &
+                       -    (fh(i-2,j,k+2)-F8*fh(i-1,j,k+2)+F8*fh(i+1,j,k+2)-fh(i+2,j,k+2)))
+   fyz(i,j,k) = Fdydz*(     (fh(i,j-2,k-2)-F8*fh(i,j-1,k-2)+F8*fh(i,j+1,k-2)-fh(i,j+2,k-2))  &
+                       -F8 *(fh(i,j-2,k-1)-F8*fh(i,j-1,k-1)+F8*fh(i,j+1,k-1)-fh(i,j+2,k-1))  &
+                       +F8 *(fh(i,j-2,k+1)-F8*fh(i,j-1,k+1)+F8*fh(i,j+1,k+1)-fh(i,j+2,k+1))  &
+                       -    (fh(i,j-2,k+2)-F8*fh(i,j-1,k+2)+F8*fh(i,j+1,k+2)-fh(i,j+2,k+2)))
+   enddo
+   enddo
+   enddo
+
+! Boundary loop: only points NOT in interior range
+   do k=1,ex(3)-1
+   do j=1,ex(2)-1
+   do i=1,ex(1)-1
+   if(i>=max(1,imin+2) .and. i<=imax-2 .and. &
+      j>=max(1,jmin+2) .and. j<=jmax-2 .and. &
+      k>=max(1,kmin+2) .and. k<=kmax-2) cycle
    if(i+2 <= imax .and. i-2 >= imin .and. &
       j+2 <= jmax .and. j-2 >= jmin .and. &
       k+2 <= kmax .and. k-2 >= kmin) then
@@ -1518,7 +1592,6 @@
    fxz(i,j,k) = Sdxdz*(fh(i-1,j,k-1)-fh(i+1,j,k-1)-fh(i-1,j,k+1)+fh(i+1,j,k+1))
    fyz(i,j,k) = Sdydz*(fh(i,j-1,k-1)-fh(i,j+1,k-1)-fh(i,j-1,k+1)+fh(i,j+1,k+1))
    endif
-#endif
    enddo
    enddo
    enddo
